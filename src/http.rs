@@ -199,7 +199,7 @@ fn handle(stream: &mut dyn Io, state: &State) {
     let target = wt.next().unwrap_or("/");
 
     // 解析 Cookie / User-Agent / 来源 IP。
-    let cookie = header_val(&head, "cookie");
+    let cookie = header_val(&head, "cookie").and_then(|c| cookie_val(c, "vp_session"));
     let ua = header_val(&head, "user-agent").unwrap_or("ua");
     let client_key = stream.peer_ip().unwrap_or_else(|| "local".to_string());
     let authed = state.auth.validate(cookie);
@@ -524,6 +524,23 @@ fn header_val<'a>(head: &'a str, name: &str) -> Option<&'a str> {
     })
 }
 
+/// 从 Cookie 请求头（`a=1; b=2`）中取出指定名字的值。
+fn cookie_val<'a>(header: &'a str, name: &str) -> Option<&'a str> {
+    header.split(';').find_map(|part| {
+        let (k, v) = part.trim().split_once('=')?;
+        if k.trim() == name {
+            let v = v.trim();
+            if v.is_empty() {
+                None
+            } else {
+                Some(v)
+            }
+        } else {
+            None
+        }
+    })
+}
+
 /// 带响应头(Cookie)的通用响应。
 fn respond_with_headers(
     stream: &mut dyn Io,
@@ -660,7 +677,7 @@ fn auth_endpoint(
                 set_cookie: Some(sess_cookie(&cookie, remember)),
                 clear_cookie: false,
             }),
-            None => Some(auth_err("密码至少 4 位")),
+            None => Some(auth_err("密码至少 8 位")),
         };
     }
     None
@@ -736,6 +753,14 @@ mod tests {
         assert_eq!(header_val(head, "Host"), Some("example.com"));
         assert_eq!(header_val(head, "user-agent"), Some("curl"));
         assert_eq!(header_val(head, "Cookie"), None);
+    }
+
+    #[test]
+    fn cookie_val_picks_named_cookie() {
+        assert_eq!(cookie_val("vp_session=abc.def.ghi", "vp_session"), Some("abc.def.ghi"));
+        assert_eq!(cookie_val("a=1; vp_session=abc.def.ghi; b=2", "vp_session"), Some("abc.def.ghi"));
+        assert_eq!(cookie_val("a=1; b=2", "vp_session"), None);
+        assert_eq!(cookie_val("vp_session=", "vp_session"), None);
     }
 
     #[test]

@@ -147,7 +147,7 @@ document.getElementById('form').addEventListener('submit',async function(ev){
   const rem=document.getElementById('rem').checked;
   const msg=document.getElementById('msg');
   msg.textContent='';
-  if(p1.length<4){msg.textContent='密码至少 4 位';return;}
+  if(p1.length<8){msg.textContent='密码至少 8 位';return;}
   if(setup && p1!==p2){msg.textContent='两次输入不一致';return;}
   const url=setup?'/api/setup':'/api/login';
   const btn=document.getElementById('btn');
