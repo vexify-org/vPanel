@@ -471,18 +471,15 @@ pub fn rewrite_apply(name: &str, kind: &str) -> (bool, String) {
 fn inject_location_root(content: &str, block: &str) -> String {
     // 找到第一个 "location / {" 起始，删除到匹配的 "}"。
     if let Some(start) = content.find("location / {") {
-        let before_ok = start > 0 || true;
         let brace_start = start;
         if let Some(end) = find_closing_brace(content, brace_start) {
             let mut out = String::with_capacity(content.len() + block.len());
-            if before_ok {
-                out.push_str(&content[..start]);
-                // 若前面对该 location 有注释扛行 no-op
-                out.push_str(block);
-                out.push_str("\n");
-                out.push_str(&content[end + 1..]);
-                return out;
-            }
+            out.push_str(&content[..start]);
+            // 若前面对该 location 有注释扛行 no-op
+            out.push_str(block);
+            out.push_str("\n");
+            out.push_str(&content[end + 1..]);
+            return out;
         }
     }
     // 未找到：在第一个 server_name 行之后插入
